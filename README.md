@@ -128,12 +128,21 @@ ads-campaign-optimization/
 
 ## Purchase Prediction Insights
 
-- **All three models reach AUC 0.98+**: Logistic Regression (0.9828), Random Forest (0.9860), Gradient Boosting (0.9863). The ~0.004 gap confirms the signal is largely linear — LR captures most of it already.
-- **Top three predictors across all models**: `is_us`, `pageviews`, `is_returning`. Geography and engagement depth dominate; channel and time features are secondary once visitor behavior is known.
+**Note on target leakage and feature selection (see notebook 06, Sections 2 & 9):** an earlier version of this model used GA's full-session totals (`pageviews`, `time_on_site`) directly, which leaked the purchase outcome into the features — those totals include checkout/confirmation hits that only exist because the session already converted. The numbers below are from the corrected pipeline: `pageviews`/`time_on_site` computed only from hits *before* checkout, plus a genuinely pre-decision `distinct_products_viewed` feature. A candidate `add_to_cart_events` feature was tested and excluded — not because it leaked, but because it was a near-tautology (94% of sessions never add to cart and convert at just 0.18%; the feature alone nearly matched the full model's score without revealing new information).
+
+| Model | AUC-ROC | PR-AUC |
+|---|---|---|
+| Logistic Regression | 0.951 | 0.192 |
+| Random Forest | 0.963 | 0.236 |
+| Gradient Boosting | 0.965 | 0.259 |
+
+- **PR-AUC, not AUC-ROC, is the metric to trust at this 1.30% base rate**: AUC-ROC can look strong (0.95+) even when absolute precision is weak, since it's measured against the huge negative class; PR-AUC's own baseline is the conversion rate itself, so it reflects what actually matters — of the sessions flagged as likely buyers, how many really are.
+- **Leakage was real and substantial**: the original (leaky) version of this model scored AUC 0.982-0.986 and PR-AUC 0.34-0.43. Removing just the checkout-page inflation (before adding any new feature) dropped PR-AUC ~40% in relative terms even though AUC only dropped 0.02-0.03 — confirming the original models were leaning heavily on leaked information.
+- **`pageviews` is still the top predictor even without the leak**: RF importance 0.37, GB importance 0.76 — genuine pre-checkout browsing depth is real signal, just less dominant than when it included checkout pages.
+- **`distinct_products_viewed` adds modest, genuine signal**: 2nd-ranked in Random Forest (0.21 importance), present but secondary in Gradient Boosting; slightly negative in Logistic Regression (likely a mild suppressor effect once `pageviews` is already in the model).
 - **`ch_Referral` coefficient is near zero after controlling for `is_returning`**: validates the notebook 05 attribution finding — Referral's 6.25% raw conversion rate is returning visitor behavior, not a channel effect.
 - **`ch_Affiliates` is the strongest negative predictor**: worst channel even after controlling for all session characteristics; consistent with the budget optimization recommendation to cut it.
-- **Feature ranking shifts between model types**: LR ranks `is_us` first (largest log-odds effect for a binary variable); tree models rank `pageviews` first (continuous variable exploitable across many splits). RF spreads importance across `pageviews` + `time_on_site` (77% combined); GB concentrates ~85% on `pageviews` alone.
-- **Low precision (0.18–0.21) is a base rate problem, not a model problem**: with 1.30% conversion rate, even a well-calibrated model flags many non-buyers. Use the raw probability score for ranking sessions rather than a binary prediction.
+- **Low precision is a base rate problem, not a model problem**: with 1.30% conversion rate, even a well-calibrated model flags many non-buyers. Use the raw probability score for ranking sessions rather than a binary prediction.
 
 ---
 
@@ -154,7 +163,7 @@ ads-campaign-optimization/
 - **Prioritize returning visitor retention:** returning visitors are 22% of sessions but 61% of purchases at 6x the conversion rate. Email, retargeting, and loyalty programs targeting returning users have a higher expected return than broad new-user acquisition.
 - **Direct incremental traffic to the top ~50 products:** these drive half of all revenue. Paid or referral traffic pointed at high-yield product pages is more efficient than broad category campaigns. Investigate Bags and Electronics product pages specifically (high traffic, ~18% view-to-cart).
 - **Leverage Google brand pricing power:** Google-branded products convert at 2x YouTube equivalents even at higher price points. Expanding the Google-branded assortment or increasing its navigation visibility has a data-supported return.
-- **Use purchase prediction scores for session targeting:** all three models reach AUC 0.98+. Rank sessions by probability score to prioritize US returning visitors with 10+ pageviews; avoid binary predictions at a 1.30% base rate.
+- **Use purchase prediction scores for session targeting:** leakage-safe models reach AUC 0.95-0.965 (PR-AUC 0.19-0.26) using only pre-checkout behavior. Rank sessions by probability score to prioritize US returning visitors with high pre-checkout browsing depth and breadth; avoid binary predictions at a 1.30% base rate.
 - **Address checkout Payment and Review friction as a follow-on:** once the top-of-funnel mobile gap is closed, these two checkout steps have the highest remaining drop-off and become the next highest-leverage opportunity.
 
 ---

@@ -96,8 +96,10 @@ st.markdown("""
 
 st.markdown("**Purchase Prediction**")
 st.markdown("""
-- All three models reach AUC 0.98+: Logistic Regression 0.9828, Random Forest 0.9860, Gradient Boosting 0.9863
-- Top predictors: `is_us`, `pageviews`, `is_returning`; channel features are secondary once visitor behavior is known
+- Leakage-safe models (pre-checkout behavior only) reach AUC 0.95-0.965: Logistic Regression 0.951, Random Forest 0.963, Gradient Boosting 0.965 — down from AUC 0.98+ once checkout/confirmation hits are excluded from `pageviews`/`time_on_site` (see notebook 06, Sections 2 & 9)
+- PR-AUC (0.19-0.26), not AUC-ROC, is the metric to trust at this 1.30% base rate — it's ~40% lower (relative) than the leaky version, while AUC-ROC only dropped 0.02-0.03, confirming the original models leaned heavily on leaked information
+- Top predictors: `is_us`, `pageviews`, `is_returning`, `distinct_products_viewed`; channel features are secondary once visitor behavior is known
+- A candidate `add_to_cart_events` feature was tested and excluded as a near-tautology (94% of sessions never add to cart and convert at just 0.18%) rather than a leak
 - `ch_Referral` near-zero coefficient after controlling for `is_returning` confirms the attribution finding: Referral's conversion rate is returning visitor behavior, not a channel effect
 - `ch_Affiliates` is the strongest negative predictor; consistent with the reallocation recommendation
 """)
@@ -120,6 +122,6 @@ st.markdown("""
 - **Direct incremental traffic to the top ~50 products:** these drive half of all revenue; paid or referral traffic pointed at high-yield product pages is more efficient than broad category campaigns
 - **Fix Bags and Electronics product pages:** both categories have high traffic but only ~18% view-to-cart rates; stronger imagery, clearer specs, and more prominent CTAs are the likely levers; Accessories add to cart at 41% but abandon at 78%, suggesting checkout reminder or bundling opportunities
 - **Leverage Google brand pricing power:** Google-branded products convert at 2x YouTube equivalents even at higher price points; expanding the Google-branded assortment or increasing its visibility in navigation has a data-supported return
-- **Use model probability scores for session targeting:** purchase prediction models reach AUC 0.98+; rank sessions by predicted probability to prioritize US returning visitors with 10+ pageviews for retargeting or personalization; avoid binary thresholds at a 1.30% base rate
+- **Use model probability scores for session targeting:** leakage-safe purchase prediction models reach AUC 0.95-0.965 (PR-AUC 0.19-0.26); rank sessions by predicted probability to prioritize US returning visitors with high pre-checkout browsing depth and breadth for retargeting or personalization; avoid binary thresholds at a 1.30% base rate
 - **Address checkout Payment and Review friction as a follow-on:** once the top-of-funnel mobile gap is closed, checkout becomes the next highest-leverage opportunity; these two steps have the highest in-checkout drop-off rate
 """)
